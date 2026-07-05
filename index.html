@@ -40,7 +40,12 @@
         <div class="card-inner">
           <section class="face front">
             <p id="hintText" class="hint"></p>
-            <h2 id="wordText" lang="en">—</h2>
+            <div class="word-row">
+              <h2 id="wordText" lang="en">—</h2>
+              <button id="speakButton" type="button" class="speak-button" aria-label="播放發音">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+            </div>
           </section>
           <section class="face back">
             <p id="meaningText" class="meaning" lang="zh-Hant"></p>

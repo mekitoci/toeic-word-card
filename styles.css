@@ -274,6 +274,42 @@ button:active {
   color: var(--mist);
 }
 
+.word-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.speak-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.speak-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.speak-button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.speak-button[hidden] {
+  display: none;
+}
+
 #wordText {
   margin: 0;
   overflow-wrap: break-word;

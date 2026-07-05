@@ -11,6 +11,8 @@ const SAMPLE_CARDS = [
   { id: "sample-2", word: "career", meaning: "職業、生涯" }
 ];
 
+const SPEECH_SUPPORTED = "speechSynthesis" in window;
+
 const state = {
   cards: [],
   current: 0,
@@ -29,6 +31,7 @@ const el = {
   hintText: document.querySelector("#hintText"),
   wordText: document.querySelector("#wordText"),
   meaningText: document.querySelector("#meaningText"),
+  speakButton: document.querySelector("#speakButton"),
   prevButton: document.querySelector("#prevButton"),
   nextButton: document.querySelector("#nextButton"),
   againButton: document.querySelector("#againButton"),
@@ -46,6 +49,7 @@ async function init() {
   state.known = readSet(STORAGE_KEYS.known);
   state.review = readSet(STORAGE_KEYS.review);
   bindEvents();
+  if (!SPEECH_SUPPORTED) el.speakButton.hidden = true;
   await loadSheets();
 }
 
@@ -66,6 +70,12 @@ function bindEvents() {
   el.card.addEventListener("pointercancel", onPointerUp);
   el.card.addEventListener("click", (event) => {
     if (event.detail === 0) flipCard(); // keyboard-activated (Enter/Space), not a pointer tap
+  });
+
+  el.speakButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+  el.speakButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    speakCurrentWord();
   });
 
   el.prevButton.addEventListener("click", () => swipeTo(-1));
@@ -233,6 +243,7 @@ function render() {
   el.nextButton.disabled = loading || !hasCard || state.cards.length < 2;
   el.againButton.disabled = loading || !hasCard;
   el.knownButton.disabled = loading || !hasCard;
+  el.speakButton.disabled = loading || !hasCard || !SPEECH_SUPPORTED || !card?.word;
 
   if (hasCard) {
     el.hintText.textContent = statusLabel(card);
@@ -275,6 +286,41 @@ function setFitText(element, text, thresholds) {
   } else {
     delete element.dataset.len;
   }
+}
+
+let englishVoice = null;
+
+function pickEnglishVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  return (
+    voices.find((voice) => voice.lang === "en-US" && /Google|Samantha|Alex/i.test(voice.name)) ||
+    voices.find((voice) => voice.lang === "en-US") ||
+    voices.find((voice) => voice.lang && voice.lang.startsWith("en")) ||
+    null
+  );
+}
+
+if (SPEECH_SUPPORTED) {
+  englishVoice = pickEnglishVoice();
+  window.speechSynthesis.addEventListener("voiceschanged", () => {
+    englishVoice = pickEnglishVoice();
+  });
+}
+
+function speakCurrentWord() {
+  const card = state.cards[state.current];
+  if (!card || !card.word || !SPEECH_SUPPORTED) return;
+
+  window.speechSynthesis.cancel(); // stop any utterance already in progress
+
+  const utterance = new SpeechSynthesisUtterance(card.word);
+  utterance.lang = "en-US";
+  utterance.rate = 0.9;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+  if (englishVoice) utterance.voice = englishVoice;
+  window.speechSynthesis.speak(utterance);
 }
 
 function flipCard() {
