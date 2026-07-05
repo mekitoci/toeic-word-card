@@ -20,10 +20,24 @@
   box-sizing: border-box;
 }
 
+html {
+  height: 100%;
+}
+
+html,
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   display: flex;
   justify-content: center;
-  min-height: 100vh;
+  align-items: center;
+  width: 100%;
+  height: 100%;
   margin: 0;
   background: var(--paper);
   color: var(--ink);
@@ -59,11 +73,12 @@ button:active {
 
 .app {
   display: grid;
-  grid-template-rows: auto auto auto auto minmax(320px, 1fr) auto auto;
+  grid-template-rows: auto auto auto auto minmax(280px, 1fr) auto auto;
   gap: 10px;
   width: min(100%, 420px);
-  min-height: 100vh;
-  padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+  height: min(100dvh, 860px);
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  overflow: hidden;
 }
 
 /* ---------- Topbar ---------- */
@@ -196,9 +211,16 @@ button:active {
 
 .card {
   position: relative;
-  min-height: 320px;
+  min-height: 280px;
   perspective: 1400px;
   outline: none;
+  touch-action: none;
+  cursor: grab;
+  will-change: transform;
+}
+
+.card:active {
+  cursor: grabbing;
 }
 
 .card-inner {
@@ -325,15 +347,14 @@ button:active {
 
 .nav-actions {
   display: grid;
-  grid-template-columns: 56px 1fr 56px;
-  align-items: center;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .icon-button {
   display: grid;
   place-items: center;
-  height: 48px;
+  height: 50px;
   border-radius: 8px;
   border: 1px solid var(--line);
   color: var(--ink-soft);
@@ -341,36 +362,13 @@ button:active {
 }
 
 .icon-button svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
 .icon-button:hover:not(:disabled) {
   border-color: var(--line-strong);
   color: var(--ink);
-}
-
-.flip-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 48px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: #fff;
-  font-weight: 600;
-  font-size: 0.9rem;
-  transition: opacity 160ms ease;
-}
-
-.flip-button svg {
-  width: 17px;
-  height: 17px;
-}
-
-.flip-button:hover:not(:disabled) {
-  opacity: 0.88;
 }
 
 .judge-actions {
@@ -414,18 +412,8 @@ button:active {
   color: #fff;
 }
 
-@media (min-width: 520px) {
-  body {
-    align-items: center;
-    padding: 24px 0;
-  }
-
-  .app {
-    min-height: min(820px, calc(100vh - 48px));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .card,
   .card-inner,
   .progress-bar,
   .spinner {

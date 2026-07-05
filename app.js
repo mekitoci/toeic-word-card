@@ -30,7 +30,6 @@ const el = {
   wordText: document.querySelector("#wordText"),
   meaningText: document.querySelector("#meaningText"),
   prevButton: document.querySelector("#prevButton"),
-  flipButton: document.querySelector("#flipButton"),
   nextButton: document.querySelector("#nextButton"),
   againButton: document.querySelector("#againButton"),
   knownButton: document.querySelector("#knownButton"),
@@ -50,15 +49,27 @@ async function init() {
   await loadSheets();
 }
 
+const SWIPE_THRESHOLD = 60;
+const TAP_DISTANCE = 8;
+const TAP_TIME = 300;
+
+const drag = { active: false, pointerId: null, startX: 0, startY: 0, startTime: 0 };
+
 function bindEvents() {
   el.sheetSelect.addEventListener("change", async () => {
     await loadSheet(el.sheetSelect.value);
   });
 
-  el.card.addEventListener("click", flipCard);
-  el.flipButton.addEventListener("click", flipCard);
-  el.prevButton.addEventListener("click", () => moveCard(-1));
-  el.nextButton.addEventListener("click", () => moveCard(1));
+  el.card.addEventListener("pointerdown", onPointerDown);
+  el.card.addEventListener("pointermove", onPointerMove);
+  el.card.addEventListener("pointerup", onPointerUp);
+  el.card.addEventListener("pointercancel", onPointerUp);
+  el.card.addEventListener("click", (event) => {
+    if (event.detail === 0) flipCard(); // keyboard-activated (Enter/Space), not a pointer tap
+  });
+
+  el.prevButton.addEventListener("click", () => swipeTo(-1));
+  el.nextButton.addEventListener("click", () => swipeTo(1));
   el.againButton.addEventListener("click", markReview);
   el.knownButton.addEventListener("click", markKnown);
 
@@ -68,9 +79,80 @@ function bindEvents() {
       event.preventDefault();
       flipCard();
     }
-    if (event.key === "ArrowLeft") moveCard(-1);
-    if (event.key === "ArrowRight") moveCard(1);
+    if (event.key === "ArrowLeft") swipeTo(-1);
+    if (event.key === "ArrowRight") swipeTo(1);
   });
+}
+
+function onPointerDown(event) {
+  if (!state.cards.length || el.card.classList.contains("is-loading")) return;
+  drag.active = true;
+  drag.pointerId = event.pointerId;
+  drag.startX = event.clientX;
+  drag.startY = event.clientY;
+  drag.startTime = Date.now();
+  el.card.style.transition = "none";
+  el.card.setPointerCapture(event.pointerId);
+}
+
+function onPointerMove(event) {
+  if (!drag.active || event.pointerId !== drag.pointerId) return;
+  const dx = event.clientX - drag.startX;
+  const dy = event.clientY - drag.startY;
+  if (Math.abs(dx) > Math.abs(dy)) event.preventDefault();
+  el.card.style.transform = `translateX(${dx}px) rotate(${dx / 26}deg)`;
+}
+
+function onPointerUp(event) {
+  if (!drag.active || event.pointerId !== drag.pointerId) return;
+  drag.active = false;
+
+  const dx = event.clientX - drag.startX;
+  const dy = event.clientY - drag.startY;
+  const elapsed = Date.now() - drag.startTime;
+
+  if (Math.hypot(dx, dy) < TAP_DISTANCE && elapsed < TAP_TIME) {
+    settleCard();
+    flipCard();
+    return;
+  }
+
+  if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) && state.cards.length > 1) {
+    swipeTo(dx < 0 ? 1 : -1);
+  } else {
+    settleCard();
+  }
+}
+
+function settleCard() {
+  el.card.style.transition = "transform 220ms ease";
+  el.card.style.transform = "translateX(0) rotate(0deg)";
+}
+
+function swipeTo(offset) {
+  if (!state.cards.length || state.cards.length < 2) {
+    settleCard();
+    return;
+  }
+
+  const exitX = offset > 0 ? "-130%" : "130%";
+  const exitRotate = offset > 0 ? -8 : 8;
+  el.card.style.transition = "transform 200ms ease";
+  el.card.style.transform = `translateX(${exitX}) rotate(${exitRotate}deg)`;
+
+  window.setTimeout(() => {
+    moveCard(offset);
+
+    const enterX = offset > 0 ? "130%" : "-130%";
+    el.card.style.transition = "none";
+    el.card.style.transform = `translateX(${enterX}) rotate(0deg)`;
+    el.card.offsetHeight; // force reflow so the enter position takes effect before animating
+
+    requestAnimationFrame(() => {
+      el.card.style.transition = "transform 220ms ease";
+      el.card.style.transform = "translateX(0) rotate(0deg)";
+    });
+  }, 200);
 }
 
 async function loadSheets() {
@@ -149,7 +231,6 @@ function render() {
   el.card.classList.toggle("is-flipped", state.flipped);
   el.prevButton.disabled = loading || !hasCard || state.cards.length < 2;
   el.nextButton.disabled = loading || !hasCard || state.cards.length < 2;
-  el.flipButton.disabled = loading || !hasCard;
   el.againButton.disabled = loading || !hasCard;
   el.knownButton.disabled = loading || !hasCard;
 
@@ -215,7 +296,8 @@ function markKnown() {
   state.known.add(card.id);
   state.review.delete(card.id);
   saveProgress();
-  moveCard(1);
+  render();
+  swipeTo(1);
 }
 
 function markReview() {
@@ -224,7 +306,8 @@ function markReview() {
   state.review.add(card.id);
   state.known.delete(card.id);
   saveProgress();
-  moveCard(1);
+  render();
+  swipeTo(1);
 }
 
 function createOption(value, text) {
